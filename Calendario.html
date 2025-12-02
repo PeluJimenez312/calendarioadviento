@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calendario de Adviento</title>
+<style>
+  :root{
+    --bg: #0e1b24;
+    --card: #152836;
+    --accent: #e63946;
+    --gold: #ffd166;
+    --text: #e9f1f7;
+    --locked: #4b5b67;
+  }
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;}
+  header{padding:2rem 1rem;text-align:center;}
+  header h1{margin:0;font-weight:800;letter-spacing:0.5px}
+  header p{margin:0.5rem auto;max-width:50ch;opacity:0.9}
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:10px;
+    padding:1rem;
+    max-width:1000px;
+    margin:0 auto;
+  }
+  .door{
+    position:relative;
+    background:linear-gradient(135deg, #173342 0%, #112632 100%);
+    border:1px solid rgba(255,255,255,0.1);
+    border-radius:12px;
+    padding:18px;
+    min-height:120px;
+    cursor:pointer;
+    transition:transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s;
+    box-shadow:0 6px 14px rgba(0,0,0,0.35);
+    overflow:hidden;
+  }
+  .door:hover{transform:translateY(-2px);box-shadow:0 10px 18px rgba(0,0,0,0.45);}
+  .door.locked{
+    cursor:not-allowed;
+    opacity:0.7;
+    background:linear-gradient(135deg, #101c24 0%, #0b161c 100%);
+    border-color:rgba(255,255,255,0.06);
+  }
+  .door-number{
+    position:absolute; top:10px; left:12px;
+    font-weight:800; font-size:1.15rem; color:var(--gold);
+    text-shadow:0 1px 0 rgba(0,0,0,0.6);
+  }
+  .door-title{
+    margin-top:8px; font-weight:700; font-size:1rem;
+  }
+  .door .badge{
+    position:absolute; right:10px; top:10px;
+    background:var(--accent); color:white; font-size:0.75rem;
+    padding:4px 8px; border-radius:999px; letter-spacing:0.3px;
+    box-shadow:0 2px 6px rgba(230,57,70,0.5);
+  }
+  .door.locked .badge{ background:var(--locked); box-shadow:none; }
+  .content{
+    position:absolute; inset:0; background:rgba(0,0,0,0.75);
+    display:flex; flex-direction:column; justify-content:center; align-items:center;
+    padding:16px; text-align:center; opacity:0; pointer-events:none;
+    transition:opacity 0.2s ease;
+  }
+  .door.open .content{ opacity:1; pointer-events:auto; }
+  .content h3{ margin:0 0 8px 0; font-size:1.1rem; }
+  .content p{ margin:0 0 12px 0; opacity:0.95; }
+  .content .actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .btn{
+    background:var(--gold); color:#1a1a1a; border:none; padding:8px 12px; border-radius:8px;
+    font-weight:700; cursor:pointer; transition:transform 0.12s ease, box-shadow 0.12s ease;
+    box-shadow:0 4px 10px rgba(255,209,102,0.3);
+  }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 6px 14px rgba(255,209,102,0.35); }
+  footer{
+    max-width:1000px; margin:1rem auto 2rem; padding:0 1rem; opacity:0.8; font-size:0.9rem;
+    display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;
+  }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .dot{ width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .dot.open{ background:var(--gold); }
+  .dot.locked{ background:var(--locked); }
+  .dot.today{ background:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Calendario de Adviento</h1>
+  <p>Del 1 al 24 de diciembre, abre una puerta por día. Algunas sorpresas se desbloquean automáticamente según la fecha.</p>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<footer>
+  <div class="legend">
+    <span><span class="dot open"></span>Abierto</span>
+    <span><span class="dot locked"></span>Bloqueado</span>
+    <span><span class="dot today"></span>Hoy</span>
+  </div>
+  <div>Hecho con cariño ✨</div>
+</footer>
+
+<script>
+/* Configuración principal */
+const TZ_OFFSET_MIN = -4 * 60; // GMT-4 aprox. (La Paz). Ajusta si lo necesitas.
+const START_DAY = 1; // día inicial (1 de diciembre)
+const END_DAY = 24;  // último día
+
+/* Sorpresas / contenido: edítalo como quieras */
+const surprises = {
+  1: { title: "Ritual de apertura", text: "Brinden con chocolate caliente y elijan un tema musical para diciembre.", link: { label:"Lista Spotify", url:"#"} },
+  2: { title: "Detalle creativo", text: "Escriban una nota de gratitud para alguien del grupo." },
+  3: { title: "Noche de peli", text: "Configuren el VR Box: la ‘pantalla más grande del universo’.", link: { label:"Checklist VR", url:"#"} },
+  4: { title: "Foto retro", text: "Recreen una foto antigua y compárenla." },
+  5: { title: "Pequeña misión", text: "Cada uno comparte una mini-habilidad nueva." },
+  6: { title: "Playlist colaborativa", text: "Añadan 2 canciones cada uno.", link: { label:"Playlist", url:"#"} },
+  7: { title: "Ruta urbana", text: "Caminen 20 min por La Paz y capten 3 detalles que les sorprendan." },
+  8: { title: "Regalo simbólico", text: "Algo hecho a mano o digital que celebre una victoria." },
+  9: { title: "Trivia tech", text: "Juego rápido: ¿quién recuerda el primer flash exitoso del año?" },
+  10:{ title: "Momento zen", text: "Respiren juntos 2 min y compartan una intención." },
+  11:{ title: "Taller express", text: "Pequeña guía: optimiza tu teléfono para el viaje." },
+  12:{ title: "Cocina en equipo", text: "Preparan una receta sencilla con toque local." },
+  13:{ title: "Foto nocturna", text: "Prueben long exposure y comparen resultados." },
+  14:{ title: "Mini tutorial", text: "Documenten un truco y súbanlo para el grupo.", link: { label:"Plantilla tutorial", url:"#"} },
+  15:{ title: "Regalo auditivo", text: "Mensaje de voz con un recuerdo bonito." },
+  16:{ title: "Mapa de sueños", text: "Hagan un collage de destinos 2026." },
+  17:{ title: "Juego Casio", text: "Compartan un mini programa en BASIC." },
+  18:{ title: "Desafío foto", text: "‘Rojo y dorado’ como tema del día." },
+  19:{ title: "Carta futura", text: "Escríbanse una carta para abrir en julio." },
+  20:{ title: "Cine de calle", text: "Proyecten algo corto y celebren la logística." },
+  21:{ title: "Recorrido ritual", text: "Caminen su ‘ruta de la suerte’ y documenten." },
+  22:{ title: "Regalo práctico", text: "Algo útil para viajes del grupo." },
+  23:{ title: "Coro improvisado", text: "Canten juntos una pieza breve." },
+  24:{ title: "Noche estelar", text: "Celebren el cierre con luces y una historia compartida." }
+};
+
+/* Utilidades de fecha con offset fijo (sin depender del dispositivo) */
+function nowWithOffset(){
+  const nowUTC = new Date();
+  const localMillis = nowUTC.getTime() + (TZ_OFFSET_MIN * 60 * 1000);
+  return new Date(localMillis);
+}
+function currentDayNumber(){
+  const d = nowWithOffset();
+  // Mes de diciembre (0-based: 11) y rango 1-24
+  if (d.getUTCMonth() !== 11) return null; // fuera de diciembre
+  return d.getUTCDate();
+}
+
+/* Renderizado de puertas */
+function renderCalendar(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = "";
+  const today = currentDayNumber();
+
+  for (let day = START_DAY; day <= END_DAY; day++){
+    const door = document.createElement('div');
+    door.className = 'door';
+    door.dataset.day = day;
+
+    const locked = today === null ? true : day > today;
+    if (locked) door.classList.add('locked');
+
+    const number = document.createElement('div');
+    number.className = 'door-number';
+    number.textContent = day;
+
+    const badge = document.createElement('div');
+    badge.className = 'badge';
+    if (today === day) badge.textContent = 'Hoy';
+    else if (locked) badge.textContent = 'Pronto';
+    else badge.textContent = 'Abierta';
+
+    const title = document.createElement('div');
+    title.className = 'door-title';
+    title.textContent = (surprises[day]?.title) || "Sorpresa";
+
+    const content = document.createElement('div');
+    content.className = 'content';
+    content.innerHTML = `
+      <h3>${(surprises[day]?.title)||"Sorpresa"}</h3>
+      <p>${(surprises[day]?.text)||"Algo especial te espera hoy."}</p>
+      <div class="actions"></div>
+    `;
+
+    // Acción/links si existen
+    const actions = content.querySelector('.actions');
+    if (surprises[day]?.link){
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = surprises[day].link.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.open(surprises[day].link.url, '_blank');
+      });
+      actions.appendChild(btn);
+    }
+
+    // Abrir/cerrar
+    door.addEventListener('click', () => {
+      if (door.classList.contains('locked')) {
+        shake(door);
+        return;
+      }
+      door.classList.toggle('open');
+    });
+
+    door.appendChild(number);
+    door.appendChild(badge);
+    door.appendChild(title);
+    door.appendChild(content);
+    grid.appendChild(door);
+  }
+}
+
+/* Pequeña animación de "bloqueado" */
+function shake(el){
+  el.style.transform = 'translateX(0)';
+  el.style.transition = 'transform 0.08s';
+  let i = 0, seq = [6,-6,4,-4,2,-2,0];
+  const tick = () => {
+    el.style.transform = `translateX(${seq[i]}px)`;
+    i++;
+    if (i < seq.length) requestAnimationFrame(tick);
+    else el.style.transition = 'transform 0.15s ease';
+  };
+  requestAnimationFrame(tick);
+}
+
+/* Inicializar */
+renderCalendar();
+
+/* Consejo: si quieres que funcione para cualquier mes, elimina la validación de diciembre en currentDayNumber(). */
+/* Si prefieres que se desbloquee todo para pruebas, establece locked=false arriba. */
+</script>
+</body>
+</html>
